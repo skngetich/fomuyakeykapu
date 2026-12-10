@@ -298,7 +298,7 @@ function appLink() {
   const y = 3;
   const host = QR_URL.replace(/^https?:\/\//, '');
   return (
-    `<g data-qr="1"><path d="${QR_PATH}" fill="#000" transform="translate(${x} ${y}) scale(${n(size / QR_SIZE)})"/>` +
+    `<g data-qr="1"><svg x="${x}" y="${y}" width="${size}" height="${size}" viewBox="0 0 ${QR_SIZE} ${QR_SIZE}"><path d="${QR_PATH}" fill="#000"/></svg>` +
     `${text(202, y + size + 2, host, { size: 1.6, anchor: 'end', fill: '#444' })}</g>`
   );
 }
