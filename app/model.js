@@ -56,6 +56,8 @@ export function newGame() {
     },
     officials: { scorekeeper: '', assistantScorekeeper: '', timekeeper: '', shotClock: '' },
     protest: '',
+    // When the PDF or game file was last shared or saved; 0 until then.
+    exportedAt: 0,
     teams: { A: newTeam(), B: newTeam() },
     events: [],
   };
@@ -315,6 +317,7 @@ export function normalizeGame(x) {
   const officials = obj(x.officials);
   for (const k of Object.keys(g.officials)) g.officials[k] = str(officials[k]);
   g.protest = str(x.protest);
+  if (Number.isFinite(x.exportedAt)) g.exportedAt = x.exportedAt;
 
   // Old player id -> sanitized id, per team, so events stay attached to their player.
   const players = { A: new Map(), B: new Map() };
@@ -367,4 +370,76 @@ export function normalizeGame(x) {
   }
   g.started = g.events.length > 0 || x.started === true;
   return g;
+}
+
+/* ------------------------------------------------------------------ saved teams */
+
+// A saved team is copied into a game, never linked: editing or deleting it
+// later leaves every game already scored untouched.
+const MAX_TEAMS = 200;
+const MAX_PLAYERS = 30;
+
+/** The reusable part of a game's team: names and numbers, no IDs, starters or entries. */
+export function teamTemplate(team) {
+  return {
+    name: team.name.trim(),
+    coach: team.coach.trim(),
+    assistant: team.assistant.trim(),
+    players: team.players
+      .filter((p) => p.no.trim() || p.name.trim())
+      .map((p) => ({ no: p.no.trim(), name: p.name.trim(), licence: p.licence.trim() })),
+  };
+}
+
+/** A game team from a saved one, with fresh player IDs and the usual empty rows. */
+export function teamFromTemplate(t) {
+  const team = newTeam();
+  Object.assign(team, { name: t.name, coach: t.coach, assistant: t.assistant });
+  team.players = t.players.map((p) => ({ ...newPlayer(), no: p.no, name: p.name, licence: p.licence }));
+  while (team.players.length < PLAYER_ROWS) team.players.push(newPlayer());
+  return team;
+}
+
+/** A saved team rebuilt from untrusted data, or null when it has no name. */
+export function normalizeTeam(x) {
+  const t = obj(x);
+  const name = str(t.name).trim();
+  if (!name) return null;
+  const players = Array.isArray(t.players) ? t.players : [];
+  return {
+    name,
+    coach: str(t.coach).trim(),
+    assistant: str(t.assistant).trim(),
+    players: players
+      .map(obj)
+      .map((p) => ({ no: str(p.no, 10).trim(), name: str(p.name).trim(), licence: str(p.licence, 40).trim() }))
+      .filter((p) => p.no || p.name)
+      .slice(0, MAX_PLAYERS),
+  };
+}
+
+const sameName = (a, b) => a.name.toLocaleLowerCase() === b.name.toLocaleLowerCase();
+
+/**
+ * Saved teams with incoming ones added. A team with the same name (ignoring
+ * case) is replaced, so a league file re-sent mid-season updates the rosters.
+ */
+export function mergeTeams(saved, incoming) {
+  const out = saved.filter((t) => !incoming.some((n) => sameName(n, t)));
+  for (const t of incoming) if (!out.some((o) => sameName(o, t))) out.push(t);
+  return out.sort((a, b) => a.name.localeCompare(b.name)).slice(0, MAX_TEAMS);
+}
+
+export const LEAGUE_KIND = 'scoresheet-league';
+
+/** What a league organiser sends scorers: the sheet heading and every team. */
+export const leagueFile = (heading, teams) => ({ kind: LEAGUE_KIND, v: 1, heading, teams });
+
+/** A league file rebuilt from untrusted data, or null when it is not one. */
+export function normalizeLeague(x) {
+  if (obj(x).kind !== LEAGUE_KIND || !Array.isArray(x.teams)) return null;
+  return {
+    heading: str(x.heading).trim(),
+    teams: mergeTeams([], x.teams.map(normalizeTeam).filter(Boolean)),
+  };
 }
