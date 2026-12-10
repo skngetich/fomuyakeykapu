@@ -57,8 +57,11 @@ async function servingCache() {
   return CACHE;
 }
 
+// Fetched past the browser's HTTP cache: a host may tell browsers to keep
+// scripts for hours whatever _headers says (a custom domain's Browser Cache
+// TTL does), and a release must never be stored with the previous one's files.
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS.map((url) => new Request(url, { cache: 'reload' })))));
 });
 
 self.addEventListener('activate', (e) => {
