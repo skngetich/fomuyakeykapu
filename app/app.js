@@ -3,7 +3,7 @@ import {
   derive, teamName, periodLabel, periodName, timeoutGroup, timeoutsUsed,
   warningsFor, setupWarnings, isOpen, describeEvents, normalizeGame,
   teamTemplate, teamFromTemplate, normalizeTeam, mergeTeams, leagueFile, normalizeLeague,
-  packMove, unpackMove, hasContent,
+  packMove, unpackMove, hasContent, sampleGame, TEAMS,
 } from './model.js';
 import { renderSheet } from './sheet.js';
 import { VERSION } from './version.js';
@@ -23,9 +23,12 @@ const CTL = 'grid grid-cols-[repeat(auto-fit,minmax(120px,1fr))] gap-2';
 
 /* ------------------------------------------------------------------ storage */
 
-// ?demo runs the app on throwaway in-memory data. It exists to record the
-// explainer video, and must never read or overwrite a visitor's saved games.
+// ?demo runs the app on throwaway in-memory data: the demo game a visitor can
+// try, and the explainer video's recording. It must never read or overwrite a
+// visitor's saved games.
 const DEMO = new URLSearchParams(location.search).has('demo');
+// The video recorder brings its own game; a visitor gets the built-in demo game.
+const RECORDING = DEMO && Boolean(globalThis.__DEMO_GAME__);
 const memory = new Map();
 
 const store = {
@@ -423,6 +426,7 @@ function toast(msg, action) {
 
 function helpDialog() {
   const links = [`<a href="../${VIDEO}" target="_blank" rel="noopener">Watch the short video</a>`];
+  if (!DEMO) links.push('<a href="./?demo">Try a demo game</a>');
   const fb = feedbackUrl(VERSION);
   if (fb) links.push(`<a href="${esc(fb)}" target="_blank" rel="noopener">Send feedback</a>`);
   $('#help-links').innerHTML = `${links.join(' · ')}<br><span class="text-muted">Version ${esc(VERSION)}<span id="help-storage"></span></span>`;
@@ -1102,6 +1106,7 @@ function gamesDialog() {
       <div class="${ROW} mb-3">
         <button class="btn btn-primary btn-sm" id="new-game">New game</button>
         <button class="btn btn-sm" id="open-teams">Saved teams</button>
+        ${DEMO ? '' : '<a class="btn btn-ghost btn-sm" href="./?demo">Try a demo game</a>'}
       </div>
       <ul class="m-0 max-h-80 list-none overflow-y-auto p-0">
         ${games
@@ -1361,8 +1366,15 @@ window.addEventListener('beforeunload', (e) => {
 applyTheme();
 
 // The video recorder hands the demo its game and saved teams before the page loads.
-if (DEMO && globalThis.__DEMO_GAME__) games = [normalizeGame(globalThis.__DEMO_GAME__)];
+if (RECORDING) games = [normalizeGame(globalThis.__DEMO_GAME__)];
 if (DEMO && globalThis.__DEMO_TEAMS__) store.set(TEAMS_KEY, JSON.stringify(globalThis.__DEMO_TEAMS__));
+// A visitor trying the app gets a game under way, with both teams saved too.
+if (DEMO && !RECORDING) {
+  const demo = sampleGame();
+  games = [demo];
+  store.set(TEAMS_KEY, JSON.stringify(TEAMS.map((k) => teamTemplate(demo.teams[k]))));
+  $('#demo-bar').classList.replace('hidden', 'flex');
+}
 
 function start() {
   const lastId = store.get(LAST);

@@ -504,3 +504,16 @@ test('the sheet heading survives import', () => {
   g.info.heading = 'Riverside Summer League';
   assert.equal(normalizeGame(JSON.parse(JSON.stringify(g))).info.heading, 'Riverside Summer League');
 });
+
+test('the demo game is a valid game stopped in period 3, the same every time', async () => {
+  const { sampleGame } = await import('../app/model.js');
+  const g = sampleGame();
+  const d = derive(g);
+  assert.equal(d.period, 3);
+  assert.equal(d.ended, false);
+  assert.ok(d.teams.A.score > 0 && d.teams.B.score > 0);
+  assert.deepEqual(normalizeGame(JSON.parse(JSON.stringify(g))).events, g.events, 'survives a save and reload');
+  const strip = (x) => ({ ...x, createdAt: 0, updatedAt: 0 });
+  assert.deepEqual(strip(sampleGame()), strip(g));
+  assert.equal(setupWarnings(g).length, 0, 'a clean setup');
+});
