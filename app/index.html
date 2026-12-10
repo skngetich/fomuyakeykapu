@@ -86,8 +86,20 @@
   <h3 class="modal-title">Saved games</h3>
   <div id="games-list"></div>
   <div class="mt-5 flex justify-end gap-2">
-    <button class="btn btn-ghost" id="games-import">Import JSON</button>
+    <button class="btn btn-ghost" id="games-import">Import file</button>
     <button class="btn btn-primary" id="games-close">Close</button>
+  </div>
+</dialog>
+
+<!-- Saved teams, and the league file that shares them -->
+<dialog id="dlg-teams" class="modal">
+  <h3 class="modal-title">Saved teams</h3>
+  <p class="mt-0 mb-3 text-sm text-muted">Load these on Setup instead of typing rosters. A league file shares them, with the sheet heading, with other scorers.</p>
+  <ul id="teams-list" class="m-0 max-h-72 list-none overflow-y-auto p-0"></ul>
+  <div class="mt-5 flex flex-wrap justify-end gap-2">
+    <button class="btn btn-ghost" id="teams-import">Import league file</button>
+    <button class="btn" id="teams-export">Share league file</button>
+    <button class="btn btn-primary" id="teams-close">Close</button>
   </div>
 </dialog>
 
@@ -97,6 +109,7 @@
   <div class="max-h-[65vh] overflow-y-auto pr-1">
     <h4>1. Set up</h4>
     <p>On <b>Setup</b>, enter the sheet heading, both teams and their players' shirt numbers. Tick <b>St</b> for each team's starting five.</p>
+    <p><b>Save team</b> keeps a roster on this phone; next time, pick it from <b>Load a saved team</b>. A league can send every team and the heading as one league file: import it under <b>Games</b> → <b>Saved teams</b>.</p>
     <h4>2. Score</h4>
     <p>On <b>Live</b>, tap a team's score at the top to pick that team, then use the player's buttons:</p>
     <ul>
@@ -110,7 +123,7 @@
     <h4>4. Periods and the end</h4>
     <p>Tap <b>End Q1</b> (and so on) when each period ends, and <b>End game</b> at the final buzzer. If a team is playing under protest, note it there.</p>
     <h4>5. Export</h4>
-    <p>On <b>Sheet</b>, share the A4 PDF straight to WhatsApp or email, or download it. Officials sign the printed copy. <b>Save game file</b> keeps a copy you can import on any phone.</p>
+    <p>On <b>Sheet</b>, share the A4 PDF straight to WhatsApp or email, or download it. Officials sign the printed copy. <b>Save game file</b> keeps a copy you can import on any phone. After the final buzzer the Sheet asks for a copy until one has been sent or saved.</p>
     <h4>Your games stay on this phone</h4>
     <p>Nothing is uploaded. Clearing the browser's data deletes saved games, so export anything you need to keep.</p>
     <p><b>Install it</b> so it opens like an app and works with no signal:</p>

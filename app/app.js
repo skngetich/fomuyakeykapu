@@ -2,6 +2,7 @@ import {
   PLAYER_FOULS, COACH_FOULS, DEFAULT_FT, newGame, newPlayer, uid,
   derive, teamName, periodLabel, periodName, timeoutGroup, timeoutsUsed,
   warningsFor, setupWarnings, isOpen, describeEvents, normalizeGame,
+  teamTemplate, teamFromTemplate, normalizeTeam, mergeTeams, leagueFile, normalizeLeague,
 } from './model.js';
 import { renderSheet } from './sheet.js';
 import { VERSION } from './version.js';
@@ -105,6 +106,8 @@ const KEY = 'scoresheet.games.v1';
 const LAST = 'scoresheet.last.v1';
 const HEADING = 'scoresheet.heading.v1';
 const HELP_SEEN = 'scoresheet.help.v1';
+const TEAMS_KEY = 'scoresheet.teams.v1';
+const INSTALL_TIP = 'scoresheet.installtip.v1';
 
 const readStored = () => {
   try {
@@ -117,6 +120,34 @@ const readStored = () => {
 
 function writeStored(list) {
   if (!store.set(KEY, JSON.stringify(list))) toast('Could not save — device storage is full');
+}
+
+/* ------------------------------------------------------------------ saved teams */
+
+const players = (n) => `${n} player${n === 1 ? '' : 's'}`;
+
+const readTeams = () => {
+  try {
+    const v = JSON.parse(store.get(TEAMS_KEY) || '[]');
+    return Array.isArray(v) ? mergeTeams([], v.map(normalizeTeam).filter(Boolean)) : [];
+  } catch {
+    return [];
+  }
+};
+
+function writeTeams(list) {
+  if (!store.set(TEAMS_KEY, JSON.stringify(list))) toast('Could not save — device storage is full');
+}
+
+/* ------------------------------------------------------------------ storage protection */
+
+// Browsers may clear a site's data when the phone runs low on space, unless the
+// site asks to keep it. Asked once a game has entries, when there is something to lose.
+let protectAsked = false;
+function protectStorage() {
+  if (DEMO || protectAsked) return;
+  protectAsked = true;
+  navigator.storage?.persist?.().catch(() => {});
 }
 
 let games = readStored();
@@ -184,6 +215,7 @@ function pushEvent(ev, { force = false } = {}) {
 function commit(ev) {
   game.events.push(ev);
   if (!game.started) game.started = true;
+  protectStorage();
   persist();
   render();
 }
@@ -392,7 +424,11 @@ function helpDialog() {
   const links = [`<a href="../${VIDEO}" target="_blank" rel="noopener">Watch the short video</a>`];
   const fb = feedbackUrl(VERSION);
   if (fb) links.push(`<a href="${esc(fb)}" target="_blank" rel="noopener">Send feedback</a>`);
-  $('#help-links').innerHTML = `${links.join(' · ')}<br><span class="text-muted">Version ${esc(VERSION)}</span>`;
+  $('#help-links').innerHTML = `${links.join(' · ')}<br><span class="text-muted">Version ${esc(VERSION)}<span id="help-storage"></span></span>`;
+  navigator.storage?.persisted?.().then((kept) => {
+    const el = $('#help-storage');
+    if (el) el.textContent = kept ? ' · Saved games protected from automatic clearing' : '';
+  }, () => {});
   $('#help-close').onclick = () => $('#dlg-help').close();
   store.set(HELP_SEEN, '1');
   $('#dlg-help').showModal();
@@ -413,6 +449,7 @@ function setupView() {
   const roster = (k) => `
     <div class="card">
       <h2 class="card-title">Team ${k}</h2>
+      ${teamTools(k)}
       <div class="${GRID2}">
         <label class="field">Team name<input type="text" data-bind="teams.${k}.name" value="${esc(game.teams[k].name)}"></label>
         <label class="field">Coach<input type="text" data-bind="teams.${k}.coach" value="${esc(game.teams[k].coach)}"></label>
@@ -447,6 +484,7 @@ function setupView() {
     </div>`;
 
   return `
+    <div id="install-tip"></div>
     <div class="card">
       <h2 class="card-title">Game</h2>
       <div class="${GRID2}">
@@ -480,7 +518,59 @@ function setupView() {
     </div>`;
 }
 
+/** Load a saved team (before scoring starts) or save this one for the next game. */
+function teamTools(k) {
+  const saved = readTeams();
+  const load = saved.length && !game.events.length
+    ? `<select class="min-w-0 flex-1" data-loadteam="${k}" aria-label="Load a saved team as Team ${k}">
+        <option value="">Load a saved team…</option>
+        ${saved.map((t, i) => `<option value="${i}">${esc(t.name)}</option>`).join('')}
+      </select>`
+    : '';
+  return `<div class="${ROW} mb-3">${load}<button class="btn btn-sm" data-saveteam="${k}">Save team</button></div>`;
+}
+
+function loadTeam(k, t) {
+  const apply = () => {
+    game.teams[k] = teamFromTemplate(t);
+    persist();
+    render();
+    toast(`${t.name} loaded as Team ${k}. Tick the starters`);
+  };
+  const filled = game.teams[k].name.trim() || game.teams[k].players.some((p) => p.no || p.name);
+  if (!filled) return apply();
+  confirmDialog([], apply, {
+    title: `Replace Team ${k}?`,
+    body: `The names and numbers typed for ${teamName(game, k)} are replaced by ${t.name}.`,
+    ok: 'Replace',
+    onCancel: render,
+  });
+}
+
+function saveTeam(k) {
+  const t = teamTemplate(game.teams[k]);
+  if (!t.name) {
+    toast('Give the team a name first');
+    return;
+  }
+  const saved = readTeams();
+  const replacing = saved.some((s) => s.name.toLocaleLowerCase() === t.name.toLocaleLowerCase());
+  writeTeams(mergeTeams(saved, [t]));
+  toast(`${replacing ? 'Updated' : 'Saved'} ${t.name}, ${players(t.players.length)}`);
+  render();
+}
+
 function bindSetup(root) {
+  paintInstallTip();
+  $$('[data-loadteam]', root).forEach((el) => {
+    el.onchange = () => {
+      const t = readTeams()[Number(el.value)];
+      if (t) loadTeam(el.dataset.loadteam, t);
+    };
+  });
+  $$('[data-saveteam]', root).forEach((el) => {
+    el.onclick = () => saveTeam(el.dataset.saveteam);
+  });
   $$('[data-bind]', root).forEach((el) => {
     el.oninput = () => {
       const p = el.dataset.bind.split('.');
@@ -722,7 +812,14 @@ function bindLive(root, bar) {
 function sheetView() {
   const d = derive(game);
   const share = canShareFiles();
-  return `
+  // Once the game is closed, until a copy has left the phone.
+  const backup = d.ended && !game.exportedAt
+    ? `<div class="card border-l-[3px] border-l-accent" id="backup-card">
+        <h2 class="card-title">Keep a copy</h2>
+        <p class="m-0 text-sm">This phone holds the only copy of the game. Send the PDF to the league, then save the game file.</p>
+      </div>`
+    : '';
+  return `${backup}
     <div class="card">
       <h2 class="card-title">Export</h2>
       <div class="${ROW}">
@@ -754,6 +851,7 @@ function bindSheet(root) {
     btn.textContent = 'Making PDF…';
     try {
       await action(await pdf);
+      markExported();
     } catch (e) {
       if (e?.name !== 'AbortError') toast('Could not make the PDF');
     } finally {
@@ -852,7 +950,145 @@ async function makePdf(g) {
 function exportJson() {
   const blob = new Blob([JSON.stringify(game, null, 2)], { type: 'application/json' });
   saveFile(blob, `scoresheet-${(game.info.gameNo || game.id).toString().replace(/\W+/g, '')}.json`);
+  markExported();
 }
+
+/** A copy has left the phone: stop asking for one. */
+function markExported() {
+  game.exportedAt = Date.now();
+  persist();
+  $('#backup-card')?.remove();
+}
+
+/* ------------------------------------------------------------------ teams dialog */
+
+function teamsDialog() {
+  const dlg = $('#dlg-teams');
+  const paint = () => {
+    const saved = readTeams();
+    $('#teams-list').innerHTML =
+      saved
+        .map(
+          (t, i) => `<li class="log-row">
+            <span class="flex-1"><b>${esc(t.name)}</b><br><span class="text-muted">${players(t.players.length)}${t.coach ? ` · ${esc(t.coach)}` : ''}</span></span>
+            <button class="btn btn-ghost btn-icon btn-danger" data-delteam="${i}" aria-label="Delete ${esc(t.name)}">${X_ICON}</button>
+          </li>`,
+        )
+        .join('') ||
+      '<li class="log-row text-muted">No saved teams yet. On Setup, fill in a team and tap Save team.</li>';
+    $('#teams-export').disabled = !saved.length;
+    $$('[data-delteam]', dlg).forEach((b) => {
+      b.onclick = () => {
+        const list = readTeams();
+        const [gone] = list.splice(Number(b.dataset.delteam), 1);
+        writeTeams(list);
+        paint();
+        if (tab === 'setup') render();
+        toast(`Deleted ${gone.name}`, {
+          label: 'Undo',
+          run: () => {
+            writeTeams(mergeTeams(readTeams(), [gone]));
+            paint();
+            if (tab === 'setup') render();
+          },
+        });
+      };
+    });
+  };
+  paint();
+  dlg.repaint = paint;
+  $('#teams-close').onclick = () => dlg.close();
+  $('#teams-import').onclick = () => $('#file-import').click();
+  $('#teams-export').onclick = exportLeague;
+  dlg.showModal();
+}
+
+/** The heading and every saved team, for the league to send to its scorers. */
+async function exportLeague() {
+  const heading = store.get(HEADING) ?? '';
+  const part = (heading.trim().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'league').slice(0, 60);
+  const file = new File([JSON.stringify(leagueFile(heading, readTeams()), null, 2)], `${part}-teams.json`, {
+    type: 'application/json',
+  });
+  try {
+    if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: file.name });
+    else saveFile(file, file.name);
+  } catch (e) {
+    if (e?.name !== 'AbortError') saveFile(file, file.name);
+  }
+}
+
+function importLeague(league) {
+  writeTeams(mergeTeams(readTeams(), league.teams));
+  if (league.heading) {
+    store.set(HEADING, league.heading);
+    // A game not yet scored takes the league's heading; one under way keeps its own.
+    if (!game.events.length) {
+      game.info.heading = league.heading;
+      persist();
+    }
+  }
+  $('#dlg-teams').repaint?.();
+  render();
+  const n = league.teams.length;
+  toast(`League file imported: ${n} team${n === 1 ? '' : 's'}${league.heading ? `, heading “${league.heading}”` : ''}`);
+}
+
+/* ------------------------------------------------------------------ home-screen tip */
+
+// Installed, the app opens without the browser bar and is far less likely to be
+// cleared. Shown on Setup until it is installed or put off for a month.
+let installEvent = null;
+const MONTH = 30 * 24 * 3600 * 1000;
+const installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isIos = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+function paintInstallTip() {
+  const box = $('#install-tip');
+  if (!box) return;
+  const dismissed = Number(store.get(INSTALL_TIP)) || 0;
+  if (DEMO || installed() || Date.now() - dismissed < MONTH) {
+    box.innerHTML = '';
+    return;
+  }
+  const how = installEvent
+    ? ''
+    : isIos()
+      ? '<p class="mt-2 mb-0 text-sm text-muted">In Safari, tap <b>Share</b>, then <b>Add to Home Screen</b>.</p>'
+      : '<p class="mt-2 mb-0 text-sm text-muted">In the browser menu <b>⋮</b>, tap <b>Install app</b> or <b>Add to Home screen</b>.</p>';
+  box.innerHTML = `<div class="card">
+      <h2 class="card-title">Add it to your home screen</h2>
+      <p class="m-0 text-sm">It then opens like an app, works with no signal at the court, and keeps your games safer.</p>
+      ${how}
+      <div class="${ROW} mt-3">
+        ${installEvent ? '<button class="btn btn-primary btn-sm" id="tip-install">Install</button>' : ''}
+        <button class="btn btn-ghost btn-sm" id="tip-later">Not now</button>
+      </div>
+    </div>`;
+  $('#tip-later', box).onclick = () => {
+    store.set(INSTALL_TIP, String(Date.now()));
+    paintInstallTip();
+  };
+  const install = $('#tip-install', box);
+  if (install) {
+    install.onclick = async () => {
+      const ev = installEvent;
+      installEvent = null;
+      await ev.prompt();
+      paintInstallTip();
+    };
+  }
+}
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  installEvent = e;
+  paintInstallTip();
+});
+window.addEventListener('appinstalled', () => {
+  installEvent = null;
+  paintInstallTip();
+});
 
 /* ------------------------------------------------------------------ games dialog */
 
@@ -864,6 +1100,7 @@ function gamesDialog() {
     list.innerHTML = `
       <div class="${ROW} mb-3">
         <button class="btn btn-primary btn-sm" id="new-game">New game</button>
+        <button class="btn btn-sm" id="open-teams">Saved teams</button>
       </div>
       <ul class="m-0 max-h-80 list-none overflow-y-auto p-0">
         ${games
@@ -881,6 +1118,10 @@ function gamesDialog() {
     $('#new-game', list).onclick = () => {
       dlg.close();
       openGame(freshGame());
+    };
+    $('#open-teams', list).onclick = () => {
+      dlg.close();
+      teamsDialog();
     };
     $$('[data-open]', list).forEach((b) => {
       b.onclick = () => {
@@ -922,16 +1163,24 @@ $('#file-import').onchange = async (e) => {
   const file = e.target.files?.[0];
   e.target.value = '';
   if (!file) return;
+  let json;
   try {
-    const data = normalizeGame(JSON.parse(await file.text()));
-    if (!data) throw new Error('shape');
-    data.id = uid();
-    $('#dlg-games').close();
-    openGame(data);
-    toast('Game imported');
+    json = JSON.parse(await file.text());
   } catch {
-    toast('That file is not a saved scoresheet');
+    json = null;
   }
+  const league = normalizeLeague(json);
+  if (league) return importLeague(league);
+  const data = normalizeGame(json);
+  if (!data) {
+    toast('That file is not a saved game or a league file');
+    return;
+  }
+  data.id = uid();
+  $('#dlg-games').close();
+  $('#dlg-teams').close();
+  openGame(data);
+  toast('Game imported');
 };
 
 /* ------------------------------------------------------------------ updates */
@@ -1050,14 +1299,16 @@ window.addEventListener('beforeunload', (e) => {
 
 applyTheme();
 
-// The video recorder hands the demo its game before the page loads.
+// The video recorder hands the demo its game and saved teams before the page loads.
 if (DEMO && globalThis.__DEMO_GAME__) games = [normalizeGame(globalThis.__DEMO_GAME__)];
+if (DEMO && globalThis.__DEMO_TEAMS__) store.set(TEAMS_KEY, JSON.stringify(globalThis.__DEMO_TEAMS__));
 
 const lastId = store.get(LAST);
 game = games.find((g) => g.id === lastId) || games[0] || freshGame();
 tab = game.events.length ? 'live' : 'setup';
 persist();
 render();
+if (games.some((g) => g.events.length)) protectStorage();
 if (!DEMO && !store.get(HELP_SEEN)) helpDialog();
 
 window.addEventListener('load', () => registerWorker().catch(() => {}));
