@@ -98,6 +98,16 @@ jobs:
           name: site
           path: _site
 
+      # wrangler cannot answer the "create a project?" prompt in CI, so make the
+      # project here on the first deploy. The token's Cloudflare Pages: Edit
+      # permission covers this. main is the live site; other branches are previews.
+      - name: Create the Pages project if it does not exist yet
+        if: steps.cred.outputs.present == 'true'
+        run: |
+          if ! npx --yes wrangler@4 pages project list | grep -qw -- "$PROJECT"; then
+            npx --yes wrangler@4 pages project create "$PROJECT" --production-branch=main
+          fi
+
       - name: Deploy to Cloudflare Pages
         id: deploy
         if: steps.cred.outputs.present == 'true'
