@@ -1299,8 +1299,9 @@ window.addEventListener('beforeunload', (e) => {
 
 applyTheme();
 
-// The video recorder hands the demo its game before the page loads.
+// The video recorder hands the demo its game and saved teams before the page loads.
 if (DEMO && globalThis.__DEMO_GAME__) games = [normalizeGame(globalThis.__DEMO_GAME__)];
+if (DEMO && globalThis.__DEMO_TEAMS__) store.set(TEAMS_KEY, JSON.stringify(globalThis.__DEMO_TEAMS__));
 
 const lastId = store.get(LAST);
 game = games.find((g) => g.id === lastId) || games[0] || freshGame();

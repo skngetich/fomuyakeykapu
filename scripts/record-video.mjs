@@ -43,12 +43,24 @@ await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const ORIGIN = `http://127.0.0.1:${server.address().port}`;
 
 /** Made-up teams for a public video: no real league, club or player. */
+const NAMES = {
+  A: ['Sam Okoro', 'Lee Park', 'Ana Ruiz', 'Tom Hale', 'Ben Cole', 'Max Reid', 'Ivo Lund', 'Raj Patel'],
+  B: ['Jo Banks', 'Kai Moss', 'Eli Ford', 'Noa Kerr', 'Dan Vale', 'Ray Ames', 'Uri Cohen', 'Leo Shaw'],
+};
+const NOS = { A: [4, 7, 9, 11, 12, 14, 15, 21], B: [5, 6, 8, 10, 13, 17, 20, 23] };
+
+/** Teams saved on the phone: the Lions are loaded on camera as Team B. */
+function demoTeams() {
+  const roster = (names, nos) => names.map((name, i) => ({ no: String(nos[i]), name, licence: '' }));
+  return [
+    { name: 'Comets', coach: 'R. Tan', assistant: '', players: roster(NAMES.A.slice(0, 6), [3, 8, 10, 16, 22, 30]) },
+    { name: 'Hawks', coach: 'P. Grant', assistant: '', players: roster(NAMES.A, NOS.A) },
+    { name: 'Lions', coach: 'M. Silva', assistant: '', players: roster(NAMES.B, NOS.B) },
+  ];
+}
+
 function demoGame() {
-  const names = {
-    A: ['Sam Okoro', 'Lee Park', 'Ana Ruiz', 'Tom Hale', 'Ben Cole', 'Max Reid', 'Ivo Lund', 'Raj Patel'],
-    B: ['Jo Banks', 'Kai Moss', 'Eli Ford', 'Noa Kerr', 'Dan Vale', 'Ray Ames', 'Uri Cohen', 'Leo Shaw'],
-  };
-  const nos = { A: [4, 7, 9, 11, 12, 14, 15, 21], B: [5, 6, 8, 10, 13, 17, 20, 23] };
+  // Team A is filled in; Team B starts empty and is loaded from the saved teams.
   const team = (k, name, coach) => ({
     name,
     coach,
@@ -56,9 +68,9 @@ function demoGame() {
     players: Array.from({ length: 12 }, (_, i) => ({
       id: `${k}${i}`,
       licence: '',
-      name: names[k][i] ?? '',
-      no: nos[k][i] ? String(nos[k][i]) : '',
-      starter: i < 5,
+      name: name ? (NAMES[k][i] ?? '') : '',
+      no: name && NOS[k][i] ? String(NOS[k][i]) : '',
+      starter: Boolean(name) && i < 5,
       in: false,
     })),
   });
@@ -74,7 +86,7 @@ function demoGame() {
     },
     officials: { scorekeeper: 'C. Diaz', assistantScorekeeper: '', timekeeper: 'D. Ito', shotClock: '' },
     protest: '',
-    teams: { A: team('A', 'Hawks', 'P. Grant'), B: team('B', 'Lions', 'M. Silva') },
+    teams: { A: team('A', 'Hawks', 'P. Grant'), B: team('B', '', '') },
     events: [],
   };
 }
@@ -113,13 +125,13 @@ const context = await browser.newContext({
   colorScheme: 'light',
   recordVideo: { dir: TMP, size: { width: W, height: H } },
 });
-const demo = demoGame();
-await context.addInitScript((g) => {
+await context.addInitScript(([g, teams]) => {
   globalThis.__DEMO_GAME__ = g;
+  globalThis.__DEMO_TEAMS__ = teams;
   // Show the Sheet tab as a phone shows it, with Share PDF. Nothing is shared:
   // the video never taps that button.
   navigator.canShare = () => true;
-}, demo);
+}, [demoGame(), demoTeams()]);
 const page = await context.newPage();
 await page.goto(`${ORIGIN}/__stage`);
 
@@ -171,19 +183,28 @@ async function tap(locator, pause = 700) {
   await locator.click();
   await wait(pause);
 }
-/** A player card's button, by shirt number: '+1' '+2' '+3' or 'F'. */
-function act(no, label) {
-  const p = ['A', 'B'].flatMap((k) => demo.teams[k].players).find((x) => x.no === no);
-  return app.locator(label === 'F' ? `[data-foul="${p.id}"]` : `[data-sc="${p.id}.${label.slice(1)}"]`);
-}
+/** A player card's button, by shirt number: '+1' '+2' '+3' or 'F'. Only the shown team's cards exist. */
+const ACT = { '+1': 'Free throw made', '+2': '2 points', '+3': '3 points', F: 'Foul' };
+const act = (no, label) => app.locator(`[aria-label="${ACT[label]}, number ${no}"]`);
 
 // 1. Setup
 await caption('Set up once before tip-off', 'Sheet heading, teams, shirt numbers, starters');
 await wait(2200);
-await app.locator('#view').evaluate((v) => v.scrollTo({ top: 380, behavior: 'smooth' }));
-await wait(1800);
-await app.locator('#view').evaluate((v) => v.scrollTo({ top: 0, behavior: 'smooth' }));
-await wait(600);
+await wait(400);
+
+// Saved teams: Team B comes off the phone's list instead of being typed
+await caption('Saved teams load in one tap', 'Save a roster once, use it every game');
+const load = app.locator('[data-loadteam="B"]');
+await load.evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'smooth' }));
+await wait(1200);
+await tap(load, 300);
+await load.selectOption({ label: 'Lions' });
+await wait(1600);
+await caption('Tick the starting five');
+await app.locator('[data-player="B.0.starter"]').evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+await wait(700);
+for (let i = 0; i < 5; i++) await tap(app.locator(`[data-player="B.${i}.starter"]`), 250);
+await wait(800);
 await tap(app.locator('#go-live'), 900);
 if (await app.locator('#dlg-confirm[open]').count()) {
   throw new Error(`The demo roster trips a setup warning: ${await app.locator('#confirm-warnings').innerText()}`);
@@ -266,7 +287,7 @@ await page.evaluate(([x, y]) => {
 await wait(2400);
 
 await card('Works with no signal', 'Your games stay on your phone. Nothing to sign up for.');
-await wait(3200);
+await wait(2400);
 
 const video = page.video();
 await context.close();
@@ -285,7 +306,7 @@ execFileSync('ffmpeg', [
 ]);
 // Poster: the live screen mid-game.
 execFileSync('ffmpeg', [
-  '-y', '-loglevel', 'error', '-ss', '14', '-i', mp4, '-frames:v', '1', '-q:v', '4',
+  '-y', '-loglevel', 'error', '-ss', '20', '-i', mp4, '-frames:v', '1', '-q:v', '4',
   join(OUT, 'how-it-works.jpg'),
 ]);
 await rm(TMP, { recursive: true, force: true });

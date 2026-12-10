@@ -57,8 +57,8 @@ source tree runs with no build step. CI fails if they differ from the versions i
 npm run video
 ```
 
-[`scripts/record-video.mjs`](scripts/record-video.mjs) plays one short game in the real app
-and writes `media/how-it-works.mp4` and its poster `media/how-it-works.jpg`. The app runs with
+[`scripts/record-video.mjs`](scripts/record-video.mjs) loads a saved team and plays one short
+game in the real app, and writes `media/how-it-works.mp4` and its poster `media/how-it-works.jpg`. The app runs with
 `?demo`, which keeps all data in memory, so recording never touches saved games. The teams
 and players are made up. It needs Playwright's Chromium (`npx playwright install chromium`)
 and `ffmpeg` on the PATH. Re-record whenever the screens change, so the video always shows the
