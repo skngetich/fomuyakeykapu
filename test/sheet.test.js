@@ -151,3 +151,14 @@ test('names and fields are escaped on the printed sheet', () => {
   const svg = renderSheet(g);
   assert.doesNotMatch(svg, /<img|<script/);
 });
+
+test('a QR code in the corner opens the app website, and stays in step with HOME', async () => {
+  const { HOME } = await import('../config.js');
+  const { qrSource } = await import('../scripts/qr.mjs');
+  const { readFile } = await import('node:fs/promises');
+  const committed = await readFile(new URL('../app/qr.js', import.meta.url), 'utf8');
+  assert.equal(committed.replace(/\r\n/g, '\n'), qrSource(HOME), 'app/qr.js is out of date: run npm run qr');
+  const qr = group(renderSheet(game()), 'qr', '1');
+  assert.match(qr, /<path d="M0 0h7v1h-7z/);
+  assert.deepEqual(texts(qr), ['basketball-scoresheet.sngetich.com']);
+});
