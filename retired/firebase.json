@@ -1,0 +1,8 @@
+{
+  "hosting": {
+    "public": "public",
+    "comment": "The old app's address: every path shows the moved page, and nothing is cached so the kill-switch sw.js is picked up at once.",
+    "rewrites": [{ "source": "**", "destination": "/index.html" }],
+    "headers": [{ "source": "**", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }]
+  }
+}

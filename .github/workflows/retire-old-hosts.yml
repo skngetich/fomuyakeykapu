@@ -1,0 +1,37 @@
+name: Retire the old GitHub Pages address
+
+# Run by hand (Actions → this workflow → Run workflow). Publishes retired/ to
+# https://skngetich.github.io/fomuyakeykapu/: the "moved" page plus a service
+# worker that clears the old app from phones and hands saved games to HOME.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build the retired site
+        run: node scripts/build-retired.mjs
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: retired/public
+
+      - id: deployment
+        uses: actions/deploy-pages@v4

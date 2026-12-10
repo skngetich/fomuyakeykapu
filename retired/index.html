@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Basketball Scoresheet has moved</title>
+<meta name="robots" content="noindex">
+<style>
+  :root { color-scheme: light dark; --bg: #f7f6f3; --surface: #fff; --text: #1c1b19; --muted: #6b665e; --line: rgb(28 27 25 / .1); --accent: #ea6a0a; --accent-fg: #1a0f05; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #131211; --surface: #1d1c1a; --text: #edebe6; --muted: #a39e96; --line: rgb(237 235 230 / .1); --accent: #ff7a1a; } }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--bg); color: var(--text);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { box-sizing: border-box; width: 100%; max-width: 440px; margin: 16px; padding: 24px; border: 1px solid var(--line);
+    border-radius: 16px; background: var(--surface); }
+  h1 { margin: 0 0 8px; font-size: 22px; font-weight: 600; }
+  p { margin: 0 0 12px; }
+  .muted { color: var(--muted); font-size: 14px; }
+  a.btn { display: inline-block; margin-top: 8px; padding: 10px 16px; border-radius: 10px; background: var(--accent);
+    color: var(--accent-fg); font-weight: 600; text-decoration: none; }
+  a { color: inherit; }
+</style>
+</head>
+<body>
+<main>
+  <h1>The scoresheet has moved</h1>
+  <p>It now lives at <a id="home-link" href="https://basketball-scoresheet.sngetich.com/">basketball-scoresheet.sngetich.com</a>.</p>
+  <p id="moving" hidden></p>
+  <a class="btn" id="go" href="https://basketball-scoresheet.sngetich.com/">Go to the new address</a>
+  <p class="muted" style="margin-top:16px">Then add it to your home screen again from there, and remove the old one.</p>
+</main>
+<script type="module" src="move.js"></script>
+</body>
+</html>
