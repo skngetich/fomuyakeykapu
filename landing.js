@@ -1,6 +1,18 @@
 // The landing page's only behaviour: the theme button (same choice and storage
 // as the app's) and the feedback link, shown once a form is configured.
-import { feedbackUrl } from './config.js';
+import { HOME, OLD_HOSTS, feedbackUrl } from './config.js';
+
+// The old address sends visitors to the new one. Anyone with saved games goes to
+// the app instead, which offers to move them across.
+if (OLD_HOSTS.includes(location.hostname)) {
+  let saved = false;
+  try {
+    saved = ['scoresheet.games.v1', 'scoresheet.teams.v1'].some((k) => JSON.parse(localStorage.getItem(k) || '[]').length);
+  } catch {
+    /* unreadable storage: nothing to move */
+  }
+  location.replace(saved ? 'app/' : `${HOME}${location.pathname}${location.search}${location.hash}`);
+}
 
 const KEY = 'scoresheet.theme.v1';
 const THEMES = ['system', 'light', 'dark'];

@@ -97,9 +97,19 @@ Without the Cloudflare secrets the deploy job skips with a notice instead of fai
 3. If the project is not named `basketball-scoresheet`, set its name as a repository
    variable: `gh variable set CLOUDFLARE_PROJECT --body <name>`.
 
+4. To serve it from your own domain, add it under the Pages project's **Custom domains**
+   (for a domain already on Cloudflare, the DNS record is created for you), then set `HOME`
+   in [`config.js`](config.js).
+
+The app lives at **https://basketball-scoresheet.sngetich.com** (`HOME` in `config.js`).
+
 **Do not change the address once other people use the app.** Each phone keeps its saved games
-and the installed app per address, so moving would strand every scorekeeper's games and need
-everyone to reinstall.
+and the installed app per address. The one move so far, from `basketball-scoresheet.pages.dev`,
+is handled by `OLD_HOSTS` in `config.js`: a visitor there with nothing saved is sent straight to
+`HOME`; one with saved games or teams is asked to move them, and the old address hands them to
+the new one inside the link it opens (after the `#`, so they never reach a server). The new
+address rebuilds them like an import, asks before adding them, and keeps any game it already
+has. Pull-request previews are subdomains of the old address and are not affected.
 
 ### What ships
 

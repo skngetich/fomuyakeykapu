@@ -443,3 +443,35 @@ export function normalizeLeague(x) {
     teams: mergeTeams([], x.teams.map(normalizeTeam).filter(Boolean)),
   };
 }
+
+/* ------------------------------------------------------------------ moving address */
+
+// Saved games belong to one web address. When the app moves, the old address
+// hands its games and teams to the new one in the link it opens, after the #
+// so they never reach a server. The new address rebuilds and confirms them.
+const MAX_MOVED_GAMES = 500;
+
+const toBase64Url = (bytes) => {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+};
+
+/** Games and saved teams packed into URL-safe text. */
+export const packMove = ({ games, teams }) => toBase64Url(new TextEncoder().encode(JSON.stringify({ games, teams })));
+
+/** Games and saved teams from packed text, rebuilt like any import; empty when unreadable. */
+export function unpackMove(text) {
+  try {
+    const bin = atob(String(text).replace(/-/g, '+').replace(/_/g, '/'));
+    const x = obj(JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)))));
+    const games = (Array.isArray(x.games) ? x.games : []).slice(0, MAX_MOVED_GAMES).map(normalizeGame).filter(Boolean);
+    const teams = mergeTeams([], (Array.isArray(x.teams) ? x.teams : []).map(normalizeTeam).filter(Boolean));
+    return { games, teams };
+  } catch {
+    return { games: [], teams: [] };
+  }
+}
+
+/** Worth moving: anything scored, or with a team typed in. */
+export const hasContent = (g) => g.events.length > 0 || Boolean(g.teams.A.name.trim() || g.teams.B.name.trim());
