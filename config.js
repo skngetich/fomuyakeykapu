@@ -5,7 +5,8 @@
  * App version field when the link was made. The app swaps APPVERSION for the
  * running version and phone type. Empty hides every feedback link.
  */
-export const FEEDBACK_FORM = '';
+export const FEEDBACK_FORM =
+  'https://docs.google.com/forms/d/e/1FAIpQLScmKivjD26sPr1hcMpBu-wuD7T4lxoZynlHjNlIUfGCzp4XPw/viewform?usp=pp_url&entry.1448602578=APPVERSION';
 
 /** Where the app lives. Saved games and installs belong to an address, so this must not change again. */
 export const HOME = 'https://basketball-scoresheet.sngetich.com';
