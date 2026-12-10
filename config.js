@@ -7,6 +7,15 @@
  */
 export const FEEDBACK_FORM = '';
 
+/** Where the app lives. Saved games and installs belong to an address, so this must not change again. */
+export const HOME = 'https://basketball-scoresheet.sngetich.com';
+
+/**
+ * Earlier production addresses. Visitors there are sent to HOME, bringing their
+ * games with them. Exact names only: pull-request previews are subdomains.
+ */
+export const OLD_HOSTS = ['basketball-scoresheet.pages.dev'];
+
 /** Explainer video, relative to the site root. */
 export const VIDEO = 'media/how-it-works.mp4';
 

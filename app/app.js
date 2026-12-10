@@ -3,10 +3,11 @@ import {
   derive, teamName, periodLabel, periodName, timeoutGroup, timeoutsUsed,
   warningsFor, setupWarnings, isOpen, describeEvents, normalizeGame,
   teamTemplate, teamFromTemplate, normalizeTeam, mergeTeams, leagueFile, normalizeLeague,
+  packMove, unpackMove, hasContent,
 } from './model.js';
 import { renderSheet } from './sheet.js';
 import { VERSION } from './version.js';
-import { VIDEO, feedbackUrl } from '../config.js';
+import { VIDEO, HOME, OLD_HOSTS, feedbackUrl } from '../config.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -1289,9 +1290,69 @@ $('#btn-games').onclick = gamesDialog;
 $('#btn-theme').onclick = cycleTheme;
 $('#btn-help').onclick = helpDialog;
 
+/* ------------------------------------------------------------------ moving address */
+
+// On an old address: send the visitor to HOME, carrying their games and teams.
+const OLD_ADDRESS = !DEMO && OLD_HOSTS.includes(location.hostname);
+let leaving = false;
+
+/** e.g. "2 games and 1 saved team". */
+const moveSummary = (n, t) =>
+  `${n} game${n === 1 ? '' : 's'}${t ? ` and ${t} saved team${t === 1 ? '' : 's'}` : ''}`;
+
+function movePacket() {
+  return { games: readStored().filter(hasContent), teams: readTeams() };
+}
+
+function goHome(hash = '') {
+  leaving = true;
+  location.replace(`${HOME}${location.pathname}${location.search}${hash}`);
+}
+
+function movedDialog() {
+  const { games: moving, teams } = movePacket();
+  const host = new URL(HOME).host;
+  confirmDialog([], () => goHome(`#move=${packMove({ games: moving, teams })}`), {
+    title: 'The scoresheet has moved',
+    body: `It now lives at ${host}. What you saved here stays at this old address, so bring it with you: ${moveSummary(moving.length, teams.length)}. Then install the app again from the new address.`,
+    ok: 'Move my games',
+  });
+}
+
+/** On HOME, arriving from an old address: add what it sent, after asking. */
+function receiveMove() {
+  if (DEMO || !location.hash.startsWith('#move=')) return false;
+  const { games: incoming, teams } = unpackMove(location.hash.slice('#move='.length));
+  // Keep the packed games out of the address bar and the history.
+  history.replaceState(null, '', `${location.pathname}${location.search}`);
+  if (!incoming.length && !teams.length) return false;
+  const n = incoming.length;
+  confirmDialog(
+    [],
+    () => {
+      const stored = readStored();
+      const fresh = incoming.filter((g) => !stored.some((s) => s.id === g.id));
+      writeStored([...stored, ...fresh].sort((a, b) => b.updatedAt - a.updatedAt));
+      // A team already saved here wins over the moved copy.
+      writeTeams(mergeTeams(teams, readTeams()));
+      games = readStored();
+      const latest = [...incoming].sort((a, b) => b.updatedAt - a.updatedAt)[0];
+      if (latest) openGame(games.find((g) => g.id === latest.id) ?? games[0]);
+      else render();
+      toast(`Moved ${moveSummary(n, teams.length)}`);
+    },
+    {
+      title: 'Bring your games across?',
+      body: `${moveSummary(n, teams.length)} from the old address will be added to this phone. Games already here are kept.`,
+      ok: 'Add them',
+    },
+  );
+  return true;
+}
+
 // Keep an in-progress game from being lost to an accidental navigation.
 window.addEventListener('beforeunload', (e) => {
-  if (!DEMO && isOpen(game)) {
+  if (!DEMO && !leaving && isOpen(game)) {
     e.preventDefault();
     e.returnValue = '';
   }
@@ -1303,12 +1364,18 @@ applyTheme();
 if (DEMO && globalThis.__DEMO_GAME__) games = [normalizeGame(globalThis.__DEMO_GAME__)];
 if (DEMO && globalThis.__DEMO_TEAMS__) store.set(TEAMS_KEY, JSON.stringify(globalThis.__DEMO_TEAMS__));
 
-const lastId = store.get(LAST);
-game = games.find((g) => g.id === lastId) || games[0] || freshGame();
-tab = game.events.length ? 'live' : 'setup';
-persist();
-render();
-if (games.some((g) => g.events.length)) protectStorage();
-if (!DEMO && !store.get(HELP_SEEN)) helpDialog();
+function start() {
+  const lastId = store.get(LAST);
+  game = games.find((g) => g.id === lastId) || games[0] || freshGame();
+  tab = game.events.length ? 'live' : 'setup';
+  persist();
+  render();
+  if (games.some((g) => g.events.length)) protectStorage();
+  if (OLD_ADDRESS) movedDialog();
+  else if (!receiveMove() && !DEMO && !store.get(HELP_SEEN)) helpDialog();
+  window.addEventListener('load', () => registerWorker().catch(() => {}));
+}
 
-window.addEventListener('load', () => registerWorker().catch(() => {}));
+// Nothing to carry from an old address: go straight to the new one.
+if (OLD_ADDRESS && !movePacket().games.length && !movePacket().teams.length) goHome(location.hash);
+else start();
