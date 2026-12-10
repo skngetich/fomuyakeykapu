@@ -152,6 +152,12 @@ The printed scoresheet is exempt: it is black ink on white paper in either theme
 
 The **?** button opens *How to score*, which also opens by itself on first launch.
 
+**Try a demo game** (on the landing page, in *How to score* and under **Games**) opens
+`app/?demo`: a made-up Hawks v Lions game stopped in the third period, with both teams saved,
+so a new scorer can tap through Live, Sheet and the dialogs straight away. It runs on in-memory
+data only (a bar says so, with **Leave demo**): nothing is saved and the visitor's own games are
+never read or changed. The game itself is `sampleGame()` in [`app/model.js`](app/model.js).
+
 **Setup** — the sheet heading (printed at the top of the sheet; new games start with the last
 heading used), competition, game number, place, date, officials, both teams and coaches, and
 the roster (shirt number, name, optional licence number). Tick **St** for the five starters.

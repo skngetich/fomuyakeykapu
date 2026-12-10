@@ -475,3 +475,57 @@ export function unpackMove(text) {
 
 /** Worth moving: anything scored, or with a team typed in. */
 export const hasContent = (g) => g.events.length > 0 || Boolean(g.teams.A.name.trim() || g.teams.B.name.trim());
+
+/* ------------------------------------------------------------------ demo game */
+
+/**
+ * A made-up game stopped early in the third period, for trying the app: both
+ * rosters, two closed periods with fouls and time-outs, and play under way.
+ * Same every time; no real league, club or player.
+ */
+export function sampleGame() {
+  const g = newGame();
+  g.id = 'demo-game';
+  Object.assign(g.info, {
+    heading: 'Demo League', competition: 'Men', gameNo: '1', place: 'Riverside Hall', date: '2026-07-18',
+    time: '18:30', referee: 'A. Mensah', umpire1: 'B. Novak',
+  });
+  Object.assign(g.officials, { scorekeeper: 'C. Diaz', timekeeper: 'D. Ito' });
+  const rosters = {
+    A: ['Hawks', 'P. Grant', [['4', 'Sam Okoro'], ['7', 'Lee Park'], ['9', 'Ana Ruiz'], ['11', 'Tom Hale'], ['12', 'Ben Cole'], ['14', 'Max Reid'], ['15', 'Ivo Lund'], ['21', 'Raj Patel']]],
+    B: ['Lions', 'M. Silva', [['5', 'Jo Banks'], ['6', 'Kai Moss'], ['8', 'Eli Ford'], ['10', 'Noa Kerr'], ['13', 'Dan Vale'], ['17', 'Ray Ames'], ['20', 'Uri Cohen'], ['23', 'Leo Shaw']]],
+  };
+  for (const k of TEAMS) {
+    const [name, coach, players] = rosters[k];
+    Object.assign(g.teams[k], { name, coach });
+    g.teams[k].players.forEach((p, i) => (p.id = `demo${k}${i}`));
+    players.forEach(([no, pname], i) => Object.assign(g.teams[k].players[i], { no, name: pname, starter: i < 5 }));
+  }
+
+  let n = 0;
+  let period = 1;
+  const add = (e) => g.events.push({ id: `demo-${++n}`, at: 0, period, ...e });
+  const pid = (k, no) => g.teams[k].players.find((p) => p.no === no).id;
+  const score = (k, no, pts) => add({ t: 'score', team: k, player: pid(k, no), pts });
+  const foul = (k, no, type, ft = 0) => add({ t: 'foul', who: 'player', team: k, player: pid(k, no), type, ft });
+  const endPeriod = () => {
+    add({ t: 'endPeriod', team: 'A' });
+    period++;
+  };
+
+  // Period 1
+  score('A', '4', 2); score('B', '6', 2); score('A', '7', 3); foul('B', '8', 'P');
+  score('B', '5', 3); score('A', '9', 2); foul('A', '11', 'P', 2); score('B', '10', 1);
+  score('B', '10', 1); add({ t: 'timeout', team: 'A', minute: '7' }); score('A', '12', 2); score('B', '13', 2);
+  score('A', '4', 2); endPeriod();
+  // Period 2
+  score('B', '17', 3); score('A', '14', 2); foul('B', '6', 'P'); score('A', '7', 2);
+  add({ t: 'foul', who: 'coach', team: 'B', type: 'C', ft: 1 }); score('A', '9', 1);
+  score('B', '5', 2); add({ t: 'timeout', team: 'B', minute: '4' }); score('A', '11', 3);
+  foul('A', '4', 'P'); score('B', '8', 2); score('A', '21', 2); score('B', '10', 2); endPeriod();
+  // Period 3, under way
+  score('A', '7', 2); score('B', '6', 3); foul('B', '13', 'U', 2); score('A', '4', 1);
+  score('A', '4', 1); add({ t: 'timeout', team: 'A', minute: '2' }); score('B', '20', 2);
+  g.started = true;
+  return g;
+}
