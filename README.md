@@ -148,6 +148,19 @@ the roster (shirt number, name, optional licence number). Tick **St** for the fi
 **Start scoring** warns about a missing team name, repeated or missing shirt numbers, and
 anything other than five starters, but always lets you start.
 
+Until the app is installed, Setup shows how to add it to the home screen (an **Install** button
+where the browser offers one, otherwise the steps for Android or iPhone). **Not now** hides the
+tip for a month.
+
+**Saved teams** — **Save team** on a team's card keeps its name, coaches and roster on the phone;
+**Load a saved team** fills a team in from one before scoring starts (starters are ticked per
+game). Loading copies the team into the game, so editing or deleting the saved team later never
+changes a game already scored. Saving a team under a name that exists (ignoring case) replaces it.
+**Games → Saved teams** lists them, deletes them (with **Undo**), and shares them as a **league
+file**: one JSON file with the sheet heading and every team, which a league sends to all its
+scorers. Importing a league file adds its teams, replacing ones with the same name, and sets the
+heading for new games.
+
 **Live** — the score stays pinned at the top; tap a team's score to show its players, then tap
 a player card:
 
@@ -173,7 +186,9 @@ happened, including the officials' mistakes.
 it straight to WhatsApp, email or a printer; **Download PDF** saves it. The PDF is built in the
 browser by jsPDF and svg2pdf.js with Figtree embedded, works offline, and is prepared as soon as
 the tab opens, because phones only allow sharing straight after a tap. **Save game file** writes
-the raw game, which **Games → Import JSON** reads back on any device.
+the raw game, which **Games → Import file** reads back on any device (the same button takes a
+league file). Once the game is closed, the Sheet tab asks for a copy (*Keep a copy*) until the PDF
+has been shared or downloaded, or the game file saved.
 
 ## How the sheet is filled in
 
@@ -197,13 +212,16 @@ Elsewhere on the form:
 
 ## Where the data lives
 
-Everything stays on the device in `localStorage` under `scoresheet.games.v1`; nothing is
-uploaded. Clearing the browser's site data deletes saved games, so export the JSON for anything
-you need to keep. Leaving the page mid-game prompts before it unloads. Two tabs or windows open
+Everything stays on the device in `localStorage`: games under `scoresheet.games.v1`, saved
+teams under `scoresheet.teams.v1`; nothing is uploaded. Clearing the browser's site data deletes
+them, so export the JSON for anything you need to keep. Once a game has entries the app asks the
+browser to keep its data (`navigator.storage.persist()`), so it is not cleared automatically when
+the phone runs low on space; *How to score* shows when that protection was granted. Leaving the page mid-game prompts before it unloads. Two tabs or windows open
 at once each re-read the saved list before writing, so neither deletes the other's games.
 
-Saved and imported games pass through `normalizeGame` in [`app/model.js`](app/model.js), which
-keeps only known fields, replaces IDs that are not safe to put in HTML, and drops entries that
+Saved and imported games pass through `normalizeGame` in [`app/model.js`](app/model.js), and
+saved teams and league files through `normalizeTeam` and `normalizeLeague`. Each keeps only known
+fields, replaces IDs that are not safe to put in HTML, and drops entries that
 cannot be valid.
 
 ## Files
