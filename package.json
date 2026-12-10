@@ -16,7 +16,8 @@
     "serve:site": "npm run build && python -m http.server 5174 -d _site",
     "lint": "eslint .",
     "video": "node scripts/record-video.mjs",
-    "vendor": "node scripts/vendor.mjs"
+    "vendor": "node scripts/vendor.mjs",
+    "build:retired": "node scripts/build-retired.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

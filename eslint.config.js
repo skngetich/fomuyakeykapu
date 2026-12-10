@@ -2,15 +2,15 @@ import js from '@eslint/js';
 import globals from 'globals';
 
 export default [
-  { ignores: ['_site/', 'node_modules/', 'styles.css', 'app/vendor/'] },
+  { ignores: ['_site/', 'node_modules/', 'styles.css', 'app/vendor/', 'retired/public/'] },
   js.configs.recommended,
   {
     // The app and landing page run in the browser as ES modules.
-    files: ['app/**/*.js', 'config.js', 'landing.js'],
+    files: ['app/**/*.js', 'config.js', 'landing.js', 'retired/move.js'],
     languageOptions: { globals: globals.browser },
   },
   {
-    files: ['app/sw.js'],
+    files: ['app/sw.js', 'retired/sw.js'],
     languageOptions: { sourceType: 'script', globals: globals.serviceworker },
   },
   {

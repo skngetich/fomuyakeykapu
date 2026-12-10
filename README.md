@@ -111,6 +111,28 @@ the new one inside the link it opens (after the `#`, so they never reach a serve
 address rebuilds them like an import, asks before adding them, and keeps any game it already
 has. Pull-request previews are subdomains of the old address and are not affected.
 
+### Retired addresses
+
+The app first lived at `https://fiba-scoresheet-app.web.app` (Firebase Hosting) and
+`https://skngetich.github.io/fomuyakeykapu/` (GitHub Pages). Both now serve
+[`retired/`](retired), built by `npm run build:retired` into `retired/public`:
+
+- every path shows a short *moved* page that sends visitors to `HOME`, carrying any games the
+  old app saved on that phone (`fiba.games.v1`) in the same hand-over the app uses;
+- a replacement `sw.js` installs at once, deletes the old app's caches, unregisters itself and
+  reloads open pages, so an installed copy of the old app is cleared on its next launch.
+
+To publish them again:
+
+```bash
+npm run build:retired
+cd retired && npx firebase deploy --only hosting      # Firebase (project fiba-scoresheet-app)
+gh workflow run retire-old-hosts.yml                  # GitHub Pages
+```
+
+Leave them up for three months so every phone has opened them once, then delete the Firebase
+project and turn off GitHub Pages.
+
 ### What ships
 
 [`scripts/build-site.mjs`](scripts/build-site.mjs) assembles `_site/` from the landing page,
