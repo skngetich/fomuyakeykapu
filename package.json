@@ -17,7 +17,8 @@
     "lint": "eslint .",
     "video": "node scripts/record-video.mjs",
     "vendor": "node scripts/vendor.mjs",
-    "build:retired": "node scripts/build-retired.mjs"
+    "build:retired": "node scripts/build-retired.mjs",
+    "qr": "node scripts/qr.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -27,6 +28,7 @@
     "globals": "^17.14.0",
     "jspdf": "^4.2.1",
     "playwright": "^1.65.1",
+    "qrcode": "^1.5.4",
     "svg2pdf.js": "^2.9.0",
     "tailwindcss": "^4.3.3"
   }

@@ -20,6 +20,7 @@ const ASSETS = [
   'app.js',
   'model.js',
   'sheet.js',
+  'qr.js',
   'version.js',
   'vendor/jspdf.umd.min.js',
   'vendor/svg2pdf.umd.min.js',

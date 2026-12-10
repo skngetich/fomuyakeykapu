@@ -15,6 +15,7 @@
 //   team fouls       -> the numbers 1 to 4 struck through as each foul is called
 
 import { TEAMS, derive, teamName, periodScores, foulLabel } from './model.js';
+import { QR_URL, QR_SIZE, QR_PATH } from './qr.js';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -288,6 +289,20 @@ function footer(game) {
   return out;
 }
 
+/* ------------------------------------------------------------------ app link */
+
+/** A small QR code in the top corner that opens the app's website, with the address under it. */
+function appLink() {
+  const size = 15;
+  const x = 202 - size;
+  const y = 3;
+  const host = QR_URL.replace(/^https?:\/\//, '');
+  return (
+    `<g data-qr="1"><path d="${QR_PATH}" fill="#000" transform="translate(${x} ${y}) scale(${n(size / QR_SIZE)})"/>` +
+    `${text(202, y + size + 2, host, { size: 1.6, anchor: 'end', fill: '#444' })}</g>`
+  );
+}
+
 /* ------------------------------------------------------------------ page */
 
 export function renderSheet(game) {
@@ -296,7 +311,7 @@ export function renderSheet(game) {
   const heading = i.heading.trim();
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 210 297" width="210mm" height="297mm" font-family="Figtree, sans-serif" class="sheet" role="img" aria-label="Scoresheet">
 <rect width="210" height="297" fill="#fff"/>
-${heading ? `<g data-heading="1">${text(105, 12.5, fit(heading, 190, 4.2), { size: 4.2, bold: true, anchor: 'middle' })}</g>` : ''}
+${heading ? `<g data-heading="1">${text(105, 12.5, fit(heading, 140, 4.2), { size: 4.2, bold: true, anchor: 'middle' })}</g>` : ''}
 ${text(105, 20, 'SCORESHEET', { size: 4.6, bold: true, anchor: 'middle' })}
 ${field(8, 28, 'Team A', 12, 80, teamName(game, 'A'), { bold: true })}${field(110, 28, 'Team B', 12, 80, teamName(game, 'B'), { bold: true })}
 ${field(8, 34, 'Competition', 19, 47, i.competition)}${field(78, 34, 'Date', 8, 23, i.date)}${field(113, 34, 'Time', 8, 15, i.time)}${field(140, 34, 'Referee', 13, 49, i.referee)}
@@ -306,5 +321,6 @@ ${teamBlock(game, d, 'B', 153.5)}
 ${runningScore(d)}
 ${scores(game, d, 230)}
 ${footer(game)}
+${appLink()}
 </svg>`;
 }
