@@ -513,7 +513,7 @@ test('the demo game is a valid game stopped in period 3, the same every time', a
   assert.equal(d.ended, false);
   assert.ok(d.teams.A.score > 0 && d.teams.B.score > 0);
   assert.deepEqual(normalizeGame(JSON.parse(JSON.stringify(g))).events, g.events, 'survives a save and reload');
-  const strip = ({ createdAt, updatedAt, ...rest }) => rest;
+  const strip = (x) => ({ ...x, createdAt: 0, updatedAt: 0 });
   assert.deepEqual(strip(sampleGame()), strip(g));
   assert.equal(setupWarnings(g).length, 0, 'a clean setup');
 });
